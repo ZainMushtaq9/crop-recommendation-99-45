@@ -1,0 +1,6 @@
+model,test_accuracy,precision_macro,recall_macro,f1_macro,f1_weighted
+RandomForestClassifier,0.9945,0.9948,0.9945,0.9945,0.9945
+BaggingClassifier,0.9964,0.9965,0.9964,0.9964,0.9964
+SVC,0.9964,0.9966,0.9964,0.9964,0.9964
+LogisticRegression,0.9364,0.9389,0.9364,0.9363,0.9363
+DecisionTreeClassifier,0.9891,0.9893,0.9891,0.9891,0.9891

@@ -1,0 +1,6 @@
+model,cv_scores,cv_mean_accuracy
+RandomForestClassifier,"0.9977, 0.9955, 0.9955, 0.9932, 0.9841",0.9932
+BaggingClassifier,"0.9977, 0.9955, 1.0000, 0.9909, 0.9886",0.9945
+SVC,"0.9818, 0.9818, 0.9909, 0.9841, 0.9886",0.9855
+LogisticRegression,"0.9523, 0.9477, 0.9477, 0.9523, 0.9455",0.9491
+DecisionTreeClassifier,"0.9841, 0.9841, 0.9932, 0.9909, 0.9841",0.9873

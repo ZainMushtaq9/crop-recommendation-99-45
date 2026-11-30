@@ -1,0 +1,8 @@
+,outliers_low,outliers_high,outliers_total
+N,0,0,0
+P,0,138,138
+K,0,200,200
+temperature,38,48,86
+humidity,30,0,30
+ph,18,39,57
+rainfall,0,100,100

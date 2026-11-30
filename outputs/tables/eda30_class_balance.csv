@@ -1,0 +1,8 @@
+,within_crop_mean_std,overall_std,ratio_within_overall
+N,11.93,36.92,0.323
+P,7.56,32.99,0.229
+K,3.13,50.65,0.062
+temperature,2.76,5.06,0.545
+humidity,3.3,22.26,0.148
+ph,0.5,0.77,0.649
+rainfall,15.16,54.96,0.276
