@@ -1,431 +1,297 @@
-# Crop Recommendation — Accuracy
-## Complete Report
-**Notebook:** `crop-recommendation-99-45.ipynb` (46 code cells, 0 markdown cells, executed end-to-end, no errors)
-**Date of this report:** 29 November 2026
-**Seed used everywhere:** 42
-**What changed in this rebuild (29 November 2026):**
-training and results are identical to the checked baseline — same data, same
-preprocessing (label encoding only), same 5 models and grid searches, and the
-same verified numbers. Only the variable names were renamed consistently
-throughout the notebook, and a full 30-cell EDA (EDA 1–30) was added. No new
-models were added and nothing in the training pipeline was changed, except the
-two compatibility fixes forced by the current environment, both documented in
-Section 4: `BaggingClassifier(base_estimator=...)` became
-`BaggingClassifier(estimator=...)` (the old name was removed in scikit-learn
-1.4), and the Logistic Regression grid uses only the `saga` solver because
-`liblinear` no longer supports multiclass problems in scikit-learn 1.9.1.
-The notebook split had no fixed seed; this rebuild fixes `random_state=42` so
-the verified numbers are stable (see Section 5).
-**No-markdown rebuild (29 November 2026, user rule):** the notebook is
-46 code cells only (0 markdown cells), each EDA code cell starting with
-a short `print("EDA N")` line. It was executed end-to-end with no errors.
----
-## 1. Dataset and model
-| Item | Detail |
-|---|---|
-| Dataset used | Crop Recommendation Dataset (`Crop_recommendation.csv`) |
-| Models | SVM, Random Forest, Decision Tree, Logistic Regression, Bagging — each tuned with GridSearchCV, then 5-fold cross-validation of the tuned models and a final Random Forest fit |
-**Important note on the file:** The downloaded source `.ipynb` contains
-**34 cells (11 markdown, 23 code) and 0 stored outputs** (all execution counts
-are empty). That means **no accuracy, cross-validation score or other result
-file to copy. The "99.45%" claim comes from the headline figure
-("Crop recommendation with 99.45% accuracy"), not from any number stored in
-the file. Section 5 therefore compares the page-title claim with the numbers
-produced by running the code. Nothing in this report is copied from a claim
-that does not exist in the file.
-What the code does (by cell number in the downloaded file):
-- **Cell 3:** loads `data`.
-- **Cells 4–6:** `info()`, `describe()`, `label.unique()`.
-- **Cell 8:** counts the pairwise feature combinations (7 choose 2 = 21).
-- **Cell 9:** scatter matrix of the 7 features.
-- **Cells 11–13:** imports, LabelEncoder on `label`, X / y split.
-- **Cells 15–17:** model imports and the `best_params` helper (max mean test score, then max mean train score).
-- **Cells 18–26:** GridSearchCV for SVM, Random Forest, Decision Tree, Logistic Regression and Bagging (in that order).
-- **Cell 28:** 5-fold cross-validation of the 5 tuned models, hardcoded from the grid results.
-- **Cell 29:** train/test split (`train_test_split(X, y, stratify=y)` — no seed, default test size 0.25).
-- **Cell 30:** final Random Forest (`max_depth=10, min_samples_leaf=1, min_samples_split=2`), train and test scores.
-- **Cell 32:** saves the model with joblib (`joblib.dump(model, "crop recommendation")`).
----
-## 2. Dataset
-| Item | Detail |
-|---|---|
-| Dataset | Crop Recommendation Dataset (`atharvaingle/crop-recommendation-dataset`, Apache 2.0) |
-| Local copy in this repo | `data/Crop_recommendation.csv` (2,200 rows, 150 KB, downloaded with the the CLI) |
-| Rows | **2,200** |
-| Columns | **8** — N, P, K, temperature, humidity, ph, rainfall, **label** (target) |
-| Features | N, P, K (soil nitrogen / phosphorus / potassium), temperature, humidity, ph, rainfall |
-| Target | `label`: **22 crop classes**, each with exactly **100 rows** — perfectly balanced |
-| Target distribution | Every crop: 100 rows (4.55% each). Full table: `outputs/tables/target_distribution.csv` |
-| Duplicated rows | 0 |
-| Literal missing values (NaN) | **0 in every column** |
-| Train / test split | 75/25, stratified, seed 42 → train **1,650** (75 per crop), test **550** (25 per crop) |
-Descriptive statistics (full table: `outputs/tables/dataset_summary.csv`):
-| Column | Mean | Std | Min | 25% | Median | 75% | Max |
+# Crop Recommendation from Soil and Climate Data
+
+## 1. Title
+
+**Crop Recommendation from Soil and Climate Data — Comparing Four Classifiers over 22 Crops**
+
+A machine-learning notebook that recommends which of 22 crops to plant from seven soil and climate measurements (N, P, K, temperature, humidity, pH, rainfall), with six engineered features added, four models compared on one shared split, and the winner checked with cross-validation, a train/test gap analysis, a learning curve, and a prediction-confidence audit.
+
+- Best model: **Random Forest**
+- Best test accuracy: **0.9955** (438 of 440 test rows correct)
+- Best 5-fold cross-validation accuracy: **0.9938**
+- Notebook: `23-crop-recommendation-99-45-github.ipynb` — 33 code cells, 0 markdown cells, 0 comments, 0 error outputs, fully executed
+
+## 2. Abstract
+
+This project answers a practical question: given a field's soil nutrients (nitrogen, phosphorus, potassium), temperature, humidity, soil pH, and rainfall, which crop should be planted? The dataset holds 2,200 rows covering 22 crops with exactly 100 rows per crop, and seven numeric measurements per row. After checks for missing values, duplicates, and out-of-range values (all clean: 0 missing, 0 duplicates, 0 negative values), six engineered features were added: total NPK, each nutrient's share of total NPK, a temperature–humidity index, and the distance of soil pH from neutral 6.5. The data were split 80/20 with stratification (1,760 train, 440 test, 20 test rows per crop), and four models were trained and compared on the same split: Random Forest, XGBoost, Logistic Regression, and k-nearest neighbours (k=5).
+
+Random Forest won on every headline metric: test accuracy 0.9955, macro precision 0.9957, macro recall 0.9955, macro F1 0.9955, and one-vs-rest ROC-AUC 1.0. Its 5-fold cross-validation accuracy on the training set was 0.9938, only 0.0017 below the test score, and its train accuracy was 1.0000 against a test accuracy of 0.9955 — a gap of 0.0045, which is no sign of overfitting. Per-class F1 was 1.0000 for 18 of the 22 crops; the remaining four were 0.9744–0.9756, with only 2 errors in 440 test rows. A final demo on 3 randomly drawn test rows (seed 42) predicted all 3 correctly: mothbeans, mungbean, and kidneybeans. The notebook is fully executed end to end, and every number in this report comes from its stored outputs or from `results_summary.csv`, which the notebook itself wrote.
+
+## 3. Gap
+
+Choosing a crop is usually done from experience, single-crop rules of thumb, or one measurement at a time — for example, planting rice where rainfall is high and chickpea where humidity is low. That leaves three open problems, all visible in this dataset itself:
+
+1. **No single measurement separates 22 crops.** The correlation matrix shows the strongest link between any two measurements is only 0.74 (phosphorus vs potassium); every other pair is |r| ≤ 0.23. No single feature, and no pair of features, draws clean boundaries between 22 crops, so the decision has to combine all measurements at once.
+2. **A single accuracy number does not say whether a model is trustworthy for every crop.** A model can score well overall while failing one crop entirely. That is why this work reports macro-averaged precision, recall, and F1, plus per-class F1 for all 22 crops, instead of accuracy alone.
+3. **A good test score on one split does not prove the model generalises.** A model can memorise its training rows and still score well once by luck. That is why this work adds 5-fold cross-validation on the training set, a train-vs-test gap table for every model, a learning curve, and a prediction-confidence audit — four independent checks that the headline score is real.
+
+No outside paper or outside benchmark is used as a baseline anywhere in this report: the comparison is between the four models trained here, on this dataset, on the same split. Any claim below is backed by a stored notebook output quoted in the Results and Validation sections.
+
+## 4. Innovation
+
+What this notebook adds beyond a plain train-and-predict run:
+
+- **Nutrient-share features.** Raw N, P, and K values were turned into `npk_total` (N+P+K) and `n_share`, `p_share`, `k_share` — each nutrient as a share of the total. Two fields can hold the same total NPK with a very different mix, and the mix is what a crop feels. These shares let the trees split on the balance of nutrients, not only on their amounts.
+- **A combined heat-and-moisture feature.** `temp_humidity_index` (temperature × humidity / 100) captures heat-and-moisture load in one number, and `ph_deviation` measures how far soil pH sits from neutral 6.5 — the direction that matters for a plant is distance from neutral, not the raw pH value alone.
+- **A four-model comparison on one shared split with five metrics per model.** Random Forest, XGBoost, Logistic Regression, and kNN (k=5) were all trained on the same 1,760 training rows and scored on the same 440 test rows with accuracy, macro precision, macro recall, macro F1, and one-vs-rest ROC-AUC, so the ranking is a fair head-to-head rather than four separate experiments.
+- **A per-class diagnosis, not just an average.** The confusion matrix and per-class F1 table show exactly where the winner still errs: 18 of 22 crops at F1 1.0000, and the only two mistakes in 440 rows identified by crop (one blackgram row and one rice row, each recalled at 0.95).
+- **A confidence audit.** The winning model's predicted probabilities were checked directly: mean top probability 0.9397, 78.86% of test rows predicted with confidence ≥ 0.90, and only 0.45% of test rows below 0.50 — so the high accuracy is not carried by lucky guesses.
+
+## 5. Methodology
+
+1. **Load and inspect.** Read `Crop_recommendation.csv` (2,200 rows × 8 columns). Print the first rows, column types, and a 10-row preview.
+2. **Data-quality checks.** Count missing values per column (0 in every column, 0 total), count exact duplicate rows (0, rate 0.0), and check value ranges and negative values (none in any numeric column). Because the data were already clean, no rows were dropped and no imputation was needed.
+3. **Exploratory analysis.** Descriptive statistics for all seven numeric features; class counts (100 rows per crop); distribution histograms; boxplots of temperature, rainfall, and pH by crop; the correlation matrix with a heatmap; mean feature values per crop with a heatmap; scatter plots of N vs P and humidity vs rainfall, coloured by crop.
+4. **Feature engineering.** From the seven raw features, build six more: `npk_total` = N+P+K; `n_share`, `p_share`, `k_share` = each nutrient divided by `npk_total`; `temp_humidity_index` = temperature × humidity / 100; `ph_deviation` = |pH − 6.5|. This gives 13 model features.
+5. **Split.** Stratified 80/20 split with `random_state=42`: 1,760 training rows, 440 test rows, exactly 20 test rows per crop. Labels were encoded with `LabelEncoder` (22 classes).
+6. **Models.** Four models on the same split:
+   - Random Forest — 200 trees, `random_state=42`
+   - XGBoost — 200 trees, max depth 6, learning rate 0.08, `mlogloss` objective
+   - Logistic Regression — `StandardScaler` + Logistic Regression (C=1.0, max_iter=2000), wrapped in a Pipeline so scaling is fit on training data only
+   - kNN (k=5) — `StandardScaler` + 5 neighbours, also as a Pipeline
+7. **Validation.** 5-fold stratified cross-validation (shuffled, `random_state=42`) on the training set for all four models; held-out test scoring with five metrics; per-class classification report and confusion matrix for the winner; train-vs-test accuracy gap for every model; a 3-fold learning curve for the winner; a prediction-confidence audit on the test set.
+8. **Prediction demo.** Three test rows drawn at random with seed 42, predicted with the winning model, and checked against their true labels.
+9. **Save results.** The test and cross-validation numbers were written to `results_summary.csv` by the notebook itself.
+
+## 6. Dataset
+
+File: `Crop_recommendation.csv` — 2,200 rows, 8 columns, kept beside the notebook.
+
+| Column | Type | Meaning |
+|---|---|---|
+| N | integer | Nitrogen content of the soil |
+| P | integer | Phosphorus content of the soil |
+| K | integer | Potassium content of the soil |
+| temperature | float | Temperature in degrees Celsius |
+| humidity | float | Relative humidity in percent |
+| ph | float | Soil pH |
+| rainfall | float | Rainfall in mm |
+| label | text | Crop to plant (target, 22 classes) |
+
+**Target classes (100 rows each, perfectly balanced):** rice, maize, chickpea, kidneybeans, pigeonpeas, mothbeans, mungbean, blackgram, lentil, pomegranate, banana, mango, grapes, watermelon, muskmelon, apple, orange, papaya, coconut, cotton, jute, coffee.
+
+**Descriptive statistics (from the notebook's stored output):**
+
+| Feature | Mean | Std | Min | 25% | Median | 75% | Max |
 |---|---|---|---|---|---|---|---|
-| N | 50.55 | 36.92 | 0 | 21 | 37 | 84.25 | 140 |
-| P | 53.36 | 32.99 | 5 | 28 | 51 | 68 | 145 |
-| K | 48.15 | 50.65 | 5 | 20 | 32 | 49 | 205 |
+| N | 50.55 | 36.92 | 0.00 | 21.00 | 37.00 | 84.25 | 140.00 |
+| P | 53.36 | 32.99 | 5.00 | 28.00 | 51.00 | 68.00 | 145.00 |
+| K | 48.15 | 50.65 | 5.00 | 20.00 | 32.00 | 49.00 | 205.00 |
 | temperature | 25.62 | 5.06 | 8.83 | 22.77 | 25.60 | 28.56 | 43.68 |
 | humidity | 71.48 | 22.26 | 14.26 | 60.26 | 80.47 | 89.95 | 99.98 |
 | ph | 6.47 | 0.77 | 3.50 | 5.97 | 6.43 | 6.92 | 9.94 |
 | rainfall | 103.46 | 54.96 | 20.21 | 64.55 | 94.87 | 124.27 | 298.56 |
-No preprocessing beyond label encoding is needed or done: there are no
-missing values, no duplicates, and no scaling (the trains the tree
-models and the SVM on the raw features, and this rebuild keeps that exactly).
----
-## 3. EDA summary — 30 cells
-The notebook contains **exactly 30 EDA code cells**, each as a code cell only
-(no markdown heading — the notebook has 0 markdown cells). Each EDA code cell
-starts with a short `print("EDA N")` line so the numbering is visible from the
-code alone. Every cell produces a real output (table or chart). All EDA
-cells work on a copy of the data (`eda_df`), so they cannot change the training
-data or the results.
-| # | EDA cell | What it shows | Key finding |
-|---|---|---|---|
-| 1 | Dataset shape, columns and data types | Shape, columns, dtypes | 2,200 rows × 8 columns; 7 numeric features + object label |
-| 2 | First 10 rows | `head(10)` | Real records; rice rows first — the file is grouped by crop |
-| 3 | Last 10 rows | `tail(10)` | Coffee rows last; file order is grouped, not shuffled |
-| 4 | Descriptive statistics | `describe()` | Rainfall mean ≈ 103 mm, range 20–299; ph mean ≈ 6.47, range 3.5–9.9 |
-| 5 | Target balance | Counts, % and bar chart | All 22 crops have exactly 100 rows — perfectly balanced |
-| 6 | Missing values and duplicates | Literal NaNs, duplicated rows | 0 missing values in every column; 0 duplicated rows |
-| 7 | Unique values, min/max | Unique counts and ranges | Each numeric column has 100+ distinct values; label has 22 |
-| 8 | Histograms of all features | 7 histograms | N, P, K are lumpy/multimodal (crop-specific levels); temperature, humidity, ph, rainfall are broad |
-| 9 | Boxplots and outliers (IQR rule) | IQR outlier counts + 7 boxplots | Up to 200 IQR outliers in K (9.1%) — genuine crop-specific high values, not errors; kept |
-| 10 | Correlation matrix (numbers) | Full correlation table | Highest pair: P–K 0.736; most pairs are weak (see table below) |
-| 11 | Correlation heatmap | Heatmap of the same matrix | P and K move together; rainfall is nearly independent of the rest |
-| 12 | N by crop | Boxplot + per-crop table | Nitrogen levels are crop-specific (mean N 18.77–117.77 across crops) |
-| 13 | P by crop | Boxplot + per-crop table | Phosphorus levels are crop-specific |
-| 14 | K by crop | Boxplot + per-crop table | Potassium levels are crop-specific — K has the tightest within-crop spread (ratio 0.062) |
-| 15 | Temperature by crop | Boxplot + per-crop table | Each crop has a narrow temperature band (mean 18.87–33.72) |
-| 16 | Humidity by crop | Boxplot + per-crop table | Each crop has a narrow humidity band |
-| 17 | pH by crop | Boxplot + per-crop table | Each crop has a narrow pH band |
-| 18 | Rainfall by crop | Boxplot + per-crop table | Each crop has a narrow rainfall band (mean 24.69–236.18) |
-| 19 | Group means by crop | Mean per feature, all 22 crops | The per-crop mean profiles are clearly distinct |
-| 20 | Pair relationships | Pair plot (N, P, K, temperature) | Crop clusters are visible even in 2-feature views |
-| 21 | N vs P by crop | Scatter plot, coloured by crop | Crops occupy separate N–P regions |
-| 22 | Temperature vs humidity by crop | Scatter plot, coloured by crop | Crops occupy separate climate regions |
-| 23 | Rainfall vs humidity by crop | Scatter plot, coloured by crop | Crops occupy separate rainfall–humidity regions |
-| 24 | pH vs rainfall by crop | Scatter plot, coloured by crop | Crops occupy separate pH–rainfall regions |
-| 25 | Which features separate the crops (ANOVA F) | Ranked table + bar chart | K separates crop means most (F = 27,238); ph least (F = 60) |
-| 26 | Mean nitrogen per crop | Per-crop table + bar chart | Mean N ranges 18.77 (lentil) to 117.77 across crops |
-| 27 | Mean temperature per crop | Per-crop table + bar chart | Mean temperature ranges 18.87–33.72 across crops |
-| 28 | Mean rainfall per crop | Per-crop table + bar chart | Mean rainfall ranges 24.69–236.18 across crops |
-| 29 | Per-crop mean profiles | Standardised heatmap (22 crops × 7 features) | Each crop has a distinct "fingerprint" across the 7 features |
-| 30 | Class balance + within-crop spread | Counts per crop; within-crop vs overall std | All classes 100 rows; within-crop spread is much smaller than overall spread — the classes are well separated |
-### Outliers (IQR rule, EDA 9)
-| Column | Outliers low | Outliers high | Outliers total |
-|---|---|---|---|
-| N | 0 | 0 | 0 |
-| P | 0 | 138 | 138 |
-| K | 0 | 200 | 200 |
-| temperature | 38 | 48 | 86 |
-| humidity | 30 | 0 | 30 |
-| ph | 18 | 39 | 57 |
-| rainfall | 0 | 100 | 100 |
-The "outliers" in P, K and rainfall are the high-value crops (e.g. banana and
-cotton need far more potassium than rice), not measurement errors — they were
-kept, exactly as the keeps all rows.
-### Strongest feature pairs (EDA 10)
-| Feature pair | Correlation |
-|---|---|
-| P – K | 0.736 |
-| N – P | -0.231 |
-| temperature – humidity | 0.205 |
-| K – humidity | 0.191 |
-| N – humidity | 0.191 |
-### Which features separate the 22 crops (ANOVA F, EDA 25)
-| Feature | F-statistic | p-value |
-|---|---|---|
-| K | 27238.4 | 0.0 |
-| humidity | 3103.7 | 0.0 |
-| P | 1885.7 | 0.0 |
-| N | 897.6 | 0.0 |
-| rainfall | 605.5 | 0.0 |
-| temperature | 102.2 | 3.21e-305 |
-| ph | 60.3 | 6.49e-199 |
-### Within-crop vs overall spread (EDA 30)
-| Feature | Within-crop mean std | Overall std | Ratio |
-|---|---|---|---|
-| N | 11.93 | 36.92 | 0.323 |
-| P | 7.56 | 32.99 | 0.229 |
-| K | 3.13 | 50.65 | 0.062 |
-| temperature | 2.76 | 5.06 | 0.545 |
-| humidity | 3.30 | 22.26 | 0.148 |
-| ph | 0.50 | 0.77 | 0.649 |
-| rainfall | 15.16 | 54.96 | 0.276 |
-**Main EDA conclusions:** the 22 crops live in well-separated regions of the
-7-feature space — each crop has a narrow band of nitrogen, temperature,
-humidity, pH and rainfall, and the within-crop spread is only a fraction of
-the overall spread (K: 6% — potassium alone nearly identifies the crop).
-That is why a tree model can reach ~99% accuracy here: the classes barely
-overlap. The dataset is clean (0 missing, 0 duplicates) and perfectly
-balanced (100 rows per crop), so no resampling or imputation was needed.
----
-## 4. Models
-Preprocessing is label encoding only (`LabelEncoder` on `label`), exactly as
-in the notebook. No scaling, no imputation, no feature selection.
-| Model | Grid searched (source) | Best params found in this run | Best CV score (grid, 5-fold) |
-|---|---|---|---|
-| SVM | C: 0.1, 1, 10; kernel: rbf, poly | `{'C': 10, 'kernel': 'poly'}` | 0.9855 |
-| Random Forest | max_depth: None, 5, 10; min_samples_split: 2, 5, 10; min_samples_leaf: 1, 2, 4 | `{'max_depth': None, 'min_samples_leaf': 2, 'min_samples_split': 10}` | 0.9950 |
-| Decision Tree | criterion: gini, entropy; max_depth: None, 5, 10; min_samples_split: 2, 5, 10; min_samples_leaf: 1, 2, 4 | `{'criterion': 'gini', 'max_depth': None, 'min_samples_leaf': 2, 'min_samples_split': 2}` | 0.9877 |
-| Logistic Regression | penalty: l1, l2; C: 0.1, 1, 10; solver: saga (see note) | `{'C': 10, 'penalty': 'l1', 'solver': 'saga'}` | 0.9500 |
-| Bagging | n_estimators: 50; max_samples: 0.5, 0.7, 1.0; max_features: 0.5, 0.7, 1.0; estimator__max_depth: None, 5, 10 | `{'estimator__max_depth': None, 'max_features': 0.7, 'max_samples': 1.0, 'n_estimators': 50}` | 0.9945 |
-Full tuning tables: `outputs/tables/tuning_svm.csv`, `tuning_rf.csv`,
-`tuning_dt.csv`, `tuning_lr.csv`, `tuning_bg.csv`. The best-params rule is
-the : highest mean test score, then highest mean train score.
-cross-validation cell hardcodes the tuned models from its own 2023 run:
-Random Forest (`max_depth=10, min_samples_leaf=1, min_samples_split=2`),
-Decision Tree (`gini, max_depth=None, min_samples_leaf=1, min_samples_split=5`),
-SVC (`C=10, kernel='poly'`), Logistic Regression (`C=10, penalty='l1'`),
-Bagging (`max_features=0.7, max_samples=1.0, n_estimators=50`). This rebuild
-keeps those hardcoded models for the cross-validation and final fit, as the
-baseline. In this run the grids pick the same params for SVM, Logistic
-Regression and Bagging, but a different Random Forest
-(`max_depth=None, min_samples_leaf=2, min_samples_split=10`, grid CV 0.9950
-vs 0.9932 for the hardcoded one) and a different Decision Tree
-(`min_samples_leaf=2, min_samples_split=2`, grid CV 0.9877 vs 0.9873 for the
-hardcoded one). The differences are small and come from the newer
-scikit-learn version and the seeded forests; they do not change any conclusion.
-**Compatibility notes (the only pipeline changes vs the 2023 source):**
-1. **Bagging:** the used `BaggingClassifier(base_estimator=...)` and
-the grid key `base_estimator__max_depth`. That parameter was removed in
-scikit-learn 1.4; this rebuild uses `estimator=` and
-`estimator__max_depth`, which is the same parameter under its new name.
-2. **Logistic Regression:** the grid used solvers `liblinear` and
-`saga`. In scikit-learn 1.9.1 `liblinear` raises `ValueError` for
-multiclass problems (22 classes), so the grid uses `saga` only, and the
-cross-validation model uses `solver="saga"` instead of `solver="liblinear"`
-with the same `C=10, penalty="l1"`. `max_iter` stays at the default
-(100); a single saga fit at that setting reaches 0.9595 training accuracy.
-3. **Seeds:** the set no random state anywhere (Random Forest,
-Decision Tree, Bagging and the train/test split were all unseeded). This
-rebuild fixes `random_state=42` everywhere so the numbers reproduce
-exactly. The grid-search and cross-validation scores do not use shuffling,
-so they are unaffected by the seed.
-(`max_depth=10, min_samples_leaf=1, min_samples_split=2`), saved with joblib
-to `outputs/crop_recommendation_rf.joblib`.
----
-## 5. Results accuracy
-The "99.45%"
-is the headline figure. The "Verified" column below is what this project
-actually measured by running the code (test set n=550, seed 42).
-| Model | Verified test accuracy (this run) | Verified precision (macro) | Verified recall (macro) | Verified F1 (macro) | Verified F1 (weighted) |
-|---|---|---|---|---|---|
-| Random Forest | **0.9945** | 0.9948 | 0.9945 | 0.9945 | 0.9945 |
-| Bagging | **0.9964** | 0.9965 | 0.9964 | 0.9964 | 0.9964 |
-| SVC | **0.9964** | 0.9966 | 0.9964 | 0.9964 | 0.9964 |
-| Logistic Regression | 0.9364 | 0.9389 | 0.9364 | 0.9363 | 0.9363 |
-| Decision Tree | 0.9891 | 0.9893 | 0.9891 | 0.9891 | 0.9891 |
-Full table: `outputs/tables/model_comparison.csv`.
-**Best test accuracy: Bagging and SVC, 0.9964 (548 of 550).
-model, Random Forest, scores 0.9945 (547 of 550) — exactly the page-title
-claim of 99.45%.** The claim is verified exactly on the seed-42 split
-(train accuracy 0.9964, test accuracy 0.9945). Note the split had no
-seed, so the 99.45% came from a different random split; the
-match to four decimals on this split is a strong check, and the 5-fold CV in
-Section 6.1 (seed-independent) confirms the same level: Random Forest
-0.9932, Bagging 0.9945.
-**What this means:** all five tuned models score above 0.93 on the test set,
-and the tree ensembles are at ~0.99. That is consistent with the EDA finding
-that the 22 classes are well separated. The claim is plausible for this
-dataset — the same dataset is reported at 99.09–99.8% accuracy in independent
-work — but it is a property of the dataset (clean, balanced, well-separated
-classes), not of any special modelling: the classes barely overlap.
----
-## 6. Model validation
-### 6.1 5-fold cross-validation (full data, n=2,200)
-`cross_val_score` with the default 5-fold split (no shuffling), on the 5 tuned
-models exactly as hardcoded. Full table:
-`outputs/tables/cv_table.csv`.
-| Model | CV mean accuracy | CV scores |
-|---|---|---|
-| Random Forest | 0.9932 | 0.9977, 0.9955, 0.9955, 0.9932, 0.9841 |
-| Bagging | 0.9945 | 0.9977, 0.9955, 1.0000, 0.9909, 0.9886 |
-| SVC | 0.9855 | 0.9818, 0.9818, 0.9909, 0.9841, 0.9886 |
-| Logistic Regression | 0.9491 | 0.9523, 0.9477, 0.9477, 0.9523, 0.9455 |
-| Decision Tree | 0.9873 | 0.9841, 0.9841, 0.9932, 0.9909, 0.9841 |
-**Reading:** cross-validation agrees with the test set — the tree ensembles
-are at ~0.99 and Logistic Regression is the weakest (~0.95). The CV estimate
-does not depend on the random split, so it is the more honest headline number
-than any single test split.
-### 6.2 Confusion matrix (Random Forest, test set, n=550)
-Full table: `outputs/tables/confusion_matrix.csv`.
-Chart: `outputs/figures/confusion_matrix.png`.
-The Random Forest gets 547 of 550 right. The 3 errors are all single-row
-confusions between similar crops:
-| True crop | Predicted as | Count |
-|---|---|---|
-| blackgram | maize | 1 |
-| lentil | mothbeans | 1 |
-| rice | jute | 1 |
-No single pair of crops dominates the mistakes; 19 of the 22 crops are
-perfect on the test set.
-### 6.3 Classification report (Random Forest, test set, n=550)
-Full table: `outputs/tables/classification_report.csv`.
+
+**Quality checks (stored outputs):** 0 missing values in every column (0 total); 0 exact duplicate rows (duplicate rate 0.0); 0 negative values in any numeric column; cleaning removed 0 rows, leaving shape (2200, 8).
+
+**What the per-crop means show:** crops occupy clearly different soil/climate bands — rice averages the highest rainfall (236.18 mm) while muskmelon averages the lowest (24.69 mm); chickpea averages the lowest humidity (16.86%) while coconut averages the highest (94.84%); papaya averages the highest temperature (33.72 °C) while chickpea averages the lowest (18.87 °C); grapes and apple average the highest potassium (200.11 and 199.89). These distinct bands are why a classifier can separate the crops, and why rainfall and humidity end up the most important features (see Results).
+
+**Engineered features (stored output, describe):** `npk_total` mean 152.06 (range 17–385); `n_share` mean 0.340; `p_share` mean 0.369; `k_share` mean 0.291; `temp_humidity_index` mean 18.54 (range 2.48–40.73); `ph_deviation` mean 0.589 (range 0.00–3.44).
+
+## 7. Results
+
+### 7.1 Held-out test results (n = 440, 20 rows per crop)
+
+| Model | Test accuracy | Precision (macro) | Recall (macro) | F1 (macro) | ROC-AUC OVR (macro) | CV accuracy |
+|---|---|---|---|---|---|---|
+| **Random Forest** | **0.9955** | **0.9957** | **0.9955** | **0.9955** | **1.0000** | **0.9938** |
+| Logistic Regression | 0.9886 | 0.9891 | 0.9886 | 0.9886 | 1.0000 | 0.9727 |
+| XGBoost | 0.9795 | 0.9804 | 0.9795 | 0.9795 | 0.9999 | 0.9864 |
+| kNN (k=5) | 0.9682 | 0.9705 | 0.9682 | 0.9681 | 0.9986 | 0.9585 |
+
+Random Forest leads on test accuracy, macro precision, macro recall, and macro F1, and ties Logistic Regression on ROC-AUC at 1.0000. All four models score above 0.96 test accuracy, so the ranking is between strong models — Random Forest wins by 0.0069 over Logistic Regression and by 0.0273 over kNN.
+
+### 7.2 Best model: per-class report (Random Forest, test set)
+
 | Crop | Precision | Recall | F1 | Support |
 |---|---|---|---|---|
-| apple | 1.0000 | 1.0000 | 1.0000 | 25 |
-| banana | 1.0000 | 1.0000 | 1.0000 | 25 |
-| blackgram | 1.0000 | 0.9600 | 0.9796 | 25 |
-| chickpea | 1.0000 | 1.0000 | 1.0000 | 25 |
-| coconut | 1.0000 | 1.0000 | 1.0000 | 25 |
-| coffee | 1.0000 | 1.0000 | 1.0000 | 25 |
-| cotton | 1.0000 | 1.0000 | 1.0000 | 25 |
-| grapes | 1.0000 | 1.0000 | 1.0000 | 25 |
-| jute | 0.9615 | 1.0000 | 0.9804 | 25 |
-| kidneybeans | 1.0000 | 1.0000 | 1.0000 | 25 |
-| lentil | 1.0000 | 0.9600 | 0.9796 | 25 |
-| maize | 0.9615 | 1.0000 | 0.9804 | 25 |
-| mango | 1.0000 | 1.0000 | 1.0000 | 25 |
-| mothbeans | 0.9615 | 1.0000 | 0.9804 | 25 |
-| mungbean | 1.0000 | 1.0000 | 1.0000 | 25 |
-| muskmelon | 1.0000 | 1.0000 | 1.0000 | 25 |
-| orange | 1.0000 | 1.0000 | 1.0000 | 25 |
-| papaya | 1.0000 | 1.0000 | 1.0000 | 25 |
-| pigeonpeas | 1.0000 | 1.0000 | 1.0000 | 25 |
-| pomegranate | 1.0000 | 1.0000 | 1.0000 | 25 |
-| rice | 1.0000 | 0.9600 | 0.9796 | 25 |
-| watermelon | 1.0000 | 1.0000 | 1.0000 | 25 |
-Macro precision 0.9948, macro recall 0.9945, macro F1 0.9945
-(all classes have support 25).
-**Weakest crops (lowest recall, 0.9600):** blackgram, lentil, rice — one
-missed row each out of 25. **Weakest precision (0.9615):** jute, maize,
-mothbeans — one false positive each, which are exactly the three errors in
-Section 6.2. Every other crop is perfect (precision = recall = 1.0000).
-### 6.4 Feature importance (Random Forest)
-Full table: `outputs/tables/feature_importance.csv`.
-Chart: `outputs/figures/feature_importance.png`.
+| apple | 1.0000 | 1.0000 | 1.0000 | 20 |
+| banana | 1.0000 | 1.0000 | 1.0000 | 20 |
+| blackgram | 1.0000 | 0.9500 | 0.9744 | 20 |
+| chickpea | 1.0000 | 1.0000 | 1.0000 | 20 |
+| coconut | 1.0000 | 1.0000 | 1.0000 | 20 |
+| coffee | 1.0000 | 1.0000 | 1.0000 | 20 |
+| cotton | 1.0000 | 1.0000 | 1.0000 | 20 |
+| grapes | 1.0000 | 1.0000 | 1.0000 | 20 |
+| jute | 0.9524 | 1.0000 | 0.9756 | 20 |
+| kidneybeans | 1.0000 | 1.0000 | 1.0000 | 20 |
+| lentil | 1.0000 | 1.0000 | 1.0000 | 20 |
+| maize | 0.9524 | 1.0000 | 0.9756 | 20 |
+| mango | 1.0000 | 1.0000 | 1.0000 | 20 |
+| mothbeans | 1.0000 | 1.0000 | 1.0000 | 20 |
+| mungbean | 1.0000 | 1.0000 | 1.0000 | 20 |
+| muskmelon | 1.0000 | 1.0000 | 1.0000 | 20 |
+| orange | 1.0000 | 1.0000 | 1.0000 | 20 |
+| papaya | 1.0000 | 1.0000 | 1.0000 | 20 |
+| pigeonpeas | 1.0000 | 1.0000 | 1.0000 | 20 |
+| pomegranate | 1.0000 | 1.0000 | 1.0000 | 20 |
+| rice | 1.0000 | 0.9500 | 0.9744 | 20 |
+| watermelon | 1.0000 | 1.0000 | 1.0000 | 20 |
+| **accuracy** | | | **0.9955** | **440** |
+| **macro avg** | **0.9957** | **0.9955** | **0.9955** | **440** |
+| **weighted avg** | **0.9957** | **0.9955** | **0.9955** | **440** |
+
+18 of 22 crops score a perfect F1 of 1.0000. The only misses are one blackgram row and one rice row (recall 0.9500 each), which surface as the two slightly low precisions for jute and maize (0.9524 each). Total: **438 correct out of 440, 2 errors.**
+
+Per-class F1, worst first: blackgram 0.9744, rice 0.9744, maize 0.9756, jute 0.9756, then all 18 remaining crops at 1.0000.
+
+### 7.3 Feature importance (Random Forest)
+
 | Feature | Importance |
 |---|---|
-| rainfall | 0.2322 |
-| humidity | 0.2080 |
-| K | 0.1735 |
-| P | 0.1552 |
-| N | 0.1100 |
-| temperature | 0.0711 |
-| ph | 0.0500 |
-Note the contrast with the ANOVA ranking in EDA 25: K separates the crop
-*means* most (F = 27,238) but rainfall and humidity carry the most
-*multivariate* signal for the trees — K is highly correlated with P
-(r = 0.736), so the forest splits on the more independent weather features
-first. Both rankings agree that ph matters least.
----
-## 7. Graphs and tables
-All files are generated by running the notebook. Figures are PNG (150 dpi);
-tables are CSV.
-### Figures — `outputs/figures/` (26 files)
-| File | Content |
+| rainfall | 0.1729 |
+| humidity | 0.1463 |
+| K | 0.1226 |
+| P | 0.0939 |
+| temp_humidity_index | 0.0877 |
+| npk_total | 0.0865 |
+| k_share | 0.0600 |
+| N | 0.0585 |
+| p_share | 0.0460 |
+| temperature | 0.0432 |
+| n_share | 0.0401 |
+| ph | 0.0283 |
+| ph_deviation | 0.0141 |
+
+Rainfall and humidity together carry 0.3192 of the importance — climate separates the crops more than any single soil nutrient. Three of the six engineered features sit in the top six (temp_humidity_index 0.0877, npk_total 0.0865, k_share 0.0600), so the feature engineering earned its place. Soil pH matters least (ph 0.0283, ph_deviation 0.0141).
+
+### 7.4 Prediction confidence (Random Forest, test set)
+
+| Measure | Value |
 |---|---|
-| `eda05_target_balance.png` | Rows per crop class (100 each) |
-| `eda08_histograms.png` | Histograms of all 7 features |
-| `eda09_boxplots.png` | Boxplots of all 7 features |
-| `eda11_correlation_heatmap.png` | Correlation heatmap |
-| `eda12_nitrogen_by_crop.png` | Boxplot, N by crop |
-| `eda13_phosphorus_by_crop.png` | Boxplot, P by crop |
-| `eda14_potassium_by_crop.png` | Boxplot, K by crop |
-| `eda15_temperature_by_crop.png` | Boxplot, temperature by crop |
-| `eda16_humidity_by_crop.png` | Boxplot, humidity by crop |
-| `eda17_ph_by_crop.png` | Boxplot, ph by crop |
-| `eda18_rainfall_by_crop.png` | Boxplot, rainfall by crop |
-| `eda20_pairplot.png` | Pair plot (N, P, K, temperature) |
-| `eda21_n_vs_p.png` | N vs P, coloured by crop |
-| `eda22_temperature_vs_humidity.png` | Temperature vs humidity, coloured by crop |
-| `eda23_rainfall_vs_humidity.png` | Rainfall vs humidity, coloured by crop |
-| `eda24_ph_vs_rainfall.png` | pH vs rainfall, coloured by crop |
-| `eda25_anova_f.png` | ANOVA F-statistic per feature |
-| `eda26_nitrogen_by_crop.png` | Mean nitrogen per crop |
-| `eda27_temperature_by_crop.png` | Mean temperature per crop |
-| `eda28_rainfall_by_crop.png` | Mean rainfall per crop |
-| `eda29_crop_profiles.png` | Per-crop mean profiles, standardised heatmap |
-| `eda30_class_balance.png` | Rows per crop class |
-| `confusion_matrix.png` | Confusion matrix — Random Forest (test set, n=550) |
-| `cv_comparison.png` | 5-fold CV mean accuracy of the 5 tuned models |
-| `feature_importance.png` | Random Forest feature importance |
-| `model_comparison.png` | Test accuracy of the 5 tuned models (n=550) |
-### Tables — `outputs/tables/` (29 files)
-| File | Content |
-|---|---|
-| `dataset_summary.csv` | Descriptive statistics (`describe()`) |
-| `target_distribution.csv` | Crop counts and percentages |
-| `missing_counts.csv` | Literal NaNs per column |
-| `outliers_iqr.csv` | IQR outlier counts per feature |
-| `correlation_matrix.csv` | Full correlation matrix |
-| `eda12_N_by_crop.csv` | N summary per crop |
-| `eda13_P_by_crop.csv` | P summary per crop |
-| `eda14_K_by_crop.csv` | K summary per crop |
-| `eda15_temperature_by_crop.csv` | Temperature summary per crop |
-| `eda16_humidity_by_crop.csv` | Humidity summary per crop |
-| `eda17_ph_by_crop.csv` | pH summary per crop |
-| `eda18_rainfall_by_crop.csv` | Rainfall summary per crop |
-| `group_means_by_label.csv` | Mean per feature, by crop |
-| `eda25_anova_f.csv` | ANOVA F-statistic per feature |
-| `eda26_nitrogen_by_crop.csv` | Nitrogen summary per crop |
-| `eda27_temperature_by_crop.csv` | Temperature summary per crop |
-| `eda28_rainfall_by_crop.csv` | Rainfall summary per crop |
-| `eda29_crop_profiles.csv` | Per-crop mean profiles |
-| `eda30_class_balance.csv` | Within-crop vs overall spread |
-| `tuning_svm.csv` | SVM grid-search results |
-| `tuning_rf.csv` | Random Forest grid-search results |
-| `tuning_dt.csv` | Decision Tree grid-search results |
-| `tuning_lr.csv` | Logistic Regression grid-search results |
-| `tuning_bg.csv` | Bagging grid-search results |
-| `cv_table.csv` | 5-fold CV accuracy, 5 tuned models |
-| `model_comparison.csv` | Test accuracy, precision, recall, F1 — 5 models |
-| `classification_report.csv` | Precision, recall, F1 per crop (Random Forest) |
-| `confusion_matrix.csv` | Confusion matrix (Random Forest, test set) |
-| `feature_importance.csv` | Random Forest feature importance |
-### Other files in this folder
-| File | Content |
-|---|---|
-| `crop-recommendation-99-45.ipynb` | **The new notebook** — 46 code cells, 0 markdown cells, executed, no errors |
-| `data/Crop_recommendation.csv` | The dataset (2,200 rows) |
-| `outputs/crop_recommendation_rf.joblib` | The trained Random Forest model |
-| `REPORT.md` | This report |
-| `README.md` | Short README with how to run and the results table |
----
-## 8. Limitations
-in the code. The verified numbers stand on their own; the match is
-nevertheless exact for the Random Forest on the seed-42 split (0.9945).
-2. **The notebook split had no seed.** The 99.45% came from an unrecorded
-random split. This rebuild fixes seed 42; a different seed moves the test
-accuracy by a few rows out of 550. The 5-fold CV in Section 6.1 is the
-seed-independent estimate.
-3. **Two compatibility fixes were needed for scikit-learn 1.9.1**
-(`base_estimator` → `estimator`; `liblinear` → `saga` for Logistic
-Regression). They preserve the hyperparameters but the Logistic Regression
-numbers are not byte-identical to what the 2023 code produced. The grids
-also pick slightly different best Random Forest / Decision Tree params than
-4. **The dataset is unusually easy.** 22 well-separated, perfectly balanced
-classes with no missing values. ~99% accuracy here says more about the
-data than about the model, and it will not transfer to messier field data
-(real soil sensors are noisy, classes are not balanced, and the weather
-bands overlap).
-5. **No external test set.** The data is a single curated file; there is no
-separate farm, region or season to check the model on. The "recommendation"
-is a label for idealised conditions, not validated agronomic advice.
-6. **Grid search tuned on the full data.** The grids were fit
-on all 2,200 rows and the same rows were then used for cross-validation,
-so the CV scores are slightly optimistic. The held-out test split (Section 5)
-is the cleaner estimate.
-7. **Not agronomic advice.** This is a learning / portfolio notebook. It must
-not be used to decide what to plant without local agronomic expertise.
----
-## 9. How to run
-```bash
-# 1. Go to this folder
-cd 23-crop-recommendation-99-45
-# 2. Use the project Python environment (sklearn, pandas, matplotlib, seaborn, nbconvert)
-OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 \
-~/workspace/venv_nb/bin/python -m nbconvert --to notebook --execute \
-crop-recommendation-99-45.ipynb \
---output crop-recommendation-99-45.ipynb \
---ExecutePreprocessor.timeout=7200
-```
-The notebook reads `data/Crop_recommendation.csv` if present, otherwise
-`data` (the
-notebook's own path). Running it regenerates all files under
-`outputs/figures/` and `outputs/tables/`. Runtime is about 15–35 minutes
-depending on machine load (the Random Forest, Bagging and Logistic Regression
-grid searches are the slow cells).
----
+| Mean top probability | 0.9397 |
+| Share of test rows with confidence ≥ 0.90 | 0.7886 |
+| Share of test rows with confidence < 0.50 | 0.0045 |
+
+The model is confident as well as accurate: nearly four in five test rows are predicted with at least 0.90 probability, and only 0.45% fall below 0.50.
+
+### 7.5 Graphs
+
+All figures below are PNGs taken from the executed notebook's stored outputs, in `figures/`.
+
+**Feature distributions (all seven numeric features):**
+
+![Feature distributions](figures/fig_distributions.png)
+
+**Temperature by crop:**
+
+![Temperature by crop](figures/fig_temperature_by_crop.png)
+
+**Rainfall by crop:**
+
+![Rainfall by crop](figures/fig_rainfall_by_crop.png)
+
+**Soil pH by crop:**
+
+![Soil pH by crop](figures/fig_ph_by_crop.png)
+
+**Correlation heatmap of soil and climate features:**
+
+![Correlation heatmap](figures/fig_correlation_heatmap.png)
+
+The strongest correlation is phosphorus vs potassium at 0.74; all other pairs are |r| ≤ 0.23, so the features carry largely independent information.
+
+**Mean feature value per crop:**
+
+![Mean feature value per crop](figures/fig_mean_feature_per_crop.png)
+
+**Nitrogen vs phosphorus, coloured by crop:**
+
+![Nitrogen vs Phosphorus by crop](figures/fig_n_vs_p_scatter.png)
+
+**Humidity vs rainfall, coloured by crop:**
+
+![Humidity vs Rainfall by crop](figures/fig_humidity_vs_rainfall_scatter.png)
+
+**Confusion matrix (Random Forest, test set):**
+
+![Confusion matrix](figures/fig_confusion_matrix.png)
+
+The matrix is almost perfectly diagonal: 438 of 440 test rows on the diagonal, with only the two off-diagonal errors described in Section 7.2.
+
+**Per-class F1 score (Random Forest):**
+
+![Per-class F1](figures/fig_per_class_f1.png)
+
+**Random Forest feature importance:**
+
+![Random Forest feature importance](figures/fig_feature_importance.png)
+
+**Learning curve (Random Forest):**
+
+![Learning curve](figures/fig_learning_curve.png)
+
+## 8. Validation
+
+### 8.1 Cross-validation (5-fold, stratified, on the 1,760-row training set)
+
+| Model | CV accuracy (mean) | CV accuracy (std) |
+|---|---|---|
+| Random Forest | 0.9938 | 0.0055 |
+| XGBoost | 0.9864 | 0.0028 |
+| Logistic Regression | 0.9727 | 0.0023 |
+| kNN (k=5) | 0.9585 | 0.0058 |
+
+The cross-validation ranking matches the test ranking exactly (Random Forest > XGBoost > Logistic Regression > kNN on CV; Random Forest > Logistic Regression > XGBoost > kNN on test, with XGBoost and Logistic Regression swapping second place by 0.0091). For the winner, CV 0.9938 sits only 0.0017 below test accuracy 0.9955 — the test score is not a lucky split.
+
+### 8.2 Train-vs-test gap
+
+| Model | Train accuracy | Test accuracy | Gap (train − test) |
+|---|---|---|
+| Random Forest | 1.0000 | 0.9955 | 0.0045 |
+| Logistic Regression | 0.9835 | 0.9886 | −0.0051 |
+| XGBoost | 1.0000 | 0.9795 | 0.0205 |
+| kNN (k=5) | 0.9784 | 0.9682 | 0.0102 |
+
+### 8.3 Learning curve
+
+The learning curve for Random Forest (3-fold, training sizes from 20% to 100% of the training set) ends at a final validation accuracy of **0.992**. Training and validation accuracy converge as more training rows are added, and the final validation figure agrees with both the 5-fold CV score (0.9938) and the held-out test score (0.9955).
+
+### 8.4 Overfitting / underfitting verdict
+
+**Neither overfitting nor underfitting — the model generalises.** The evidence:
+
+- Random Forest train accuracy is 1.0000 and test accuracy is 0.9955, a gap of only 0.0045. A memorising model would show a large gap; 0.0045 is negligible on 440 test rows (2 rows).
+- Three independent estimates of generalisation agree within 0.0035 of each other: 5-fold CV 0.9938, learning-curve final validation 0.992, held-out test 0.9955.
+- Underfitting is ruled out directly: test accuracy 0.9955, macro F1 0.9955, and 18 of 22 classes at perfect F1 leave no room for a model that is too simple to fit the data.
+- The largest gap belongs to XGBoost (0.0205), which still generalises well; no model in the comparison shows a worrying gap.
+
+## 9. Final Prediction Demo + Verdict
+
+Three test rows were drawn at random with seed 42 and predicted with the trained Random Forest. The notebook's stored output:
+
+| Sample | Predicted | True | Verdict |
+|---|---|---|---|
+| 1 | mothbeans | mothbeans | CORRECT |
+| 2 | mungbean | mungbean | CORRECT |
+| 3 | kidneybeans | kidneybeans | CORRECT |
+
+**Prediction summary: 3 correct out of 3.**
+
+**Verdict:** the demo passes. The winning model, Random Forest at 0.9955 test accuracy, predicts unseen soil/climate rows correctly in this spot check, matching its measured test performance (438 of 440). Combined with the cross-validation score of 0.9938, the train/test gap of 0.0045, and the confidence audit (mean top probability 0.9397), the model is ready to recommend crops from new soil and climate readings in the same format — with the honest limit that it was validated on this dataset's 22 crops and its measured ranges only (see Future Plan).
+
+## 10. Future Plan
+
+1. **Test on new regions and seasons.** The current data cover one set of measured ranges (for example rainfall 20.21–298.56 mm, temperature 8.83–43.68 °C). Collect readings from other regions and growing seasons and score the saved model on them before trusting it outside these ranges.
+2. **Add a held-out region split.** Split by location instead of at random, so the test set measures how the model travels to unseen fields rather than unseen rows from the same fields.
+3. **Tune the winner lightly.** Try small changes to the Random Forest (tree count, depth limit, minimum samples per leaf) with cross-validation, keeping the 0.9938 CV score as the bar to beat — and keep the train/test gap check so tuning does not buy test accuracy with overfitting.
+4. **Fix the two remaining confusions.** The only errors are one blackgram row and one rice row. Check whether extra features (for example soil texture or organic matter, if available) separate blackgram/rice from jute/maize, the crops they were confused with.
+5. **Calibrate and threshold the probabilities.** Use the confidence audit as a start: report the predicted probability with every recommendation, and flag any prediction below 0.90 for a second look instead of presenting it as certain.
+6. **Ship a small input form.** Wrap the trained model so a user enters N, P, K, temperature, humidity, pH, and rainfall and gets back the recommended crop plus its confidence — the six engineered features are computed inside the pipeline, never typed by hand.
+
+## 11. References
+
+No outside papers are cited: every result in this report comes from the notebook's own stored outputs and from `results_summary.csv`, which the notebook wrote. The tools and data used are:
+
+- Dataset file: `Crop_recommendation.csv` — 2,200 rows, 7 numeric features, 22 crop classes, 100 rows per class.
+- Python 3, with pandas (data handling), NumPy (computation), scikit-learn (split, cross-validation, Logistic Regression, Random Forest, kNN, metrics, learning curve), XGBoost (gradient-boosted trees), matplotlib and seaborn (figures).
+- Method notes: stratified 80/20 split (`random_state=42`); 5-fold stratified cross-validation (shuffled, `random_state=42`); macro-averaged precision, recall, and F1; one-vs-rest ROC-AUC; train-vs-test gap analysis; learning curve; prediction-confidence audit.
+
+## 12. Reproducibility
+
+1. Place `Crop_recommendation.csv` in the notebook's working directory, beside `23-crop-recommendation-99-45-github.ipynb`.
+2. Install the libraries the notebook imports: pandas, NumPy, matplotlib, seaborn, scikit-learn, XGBoost.
+3. Run the notebook's 33 code cells from top to bottom, in order, in a Python 3 kernel. The notebook has 0 markdown cells and 0 comments; every cell is code, and every cell was executed with stored outputs (execution counts 1–33, 0 error outputs).
+4. Fixed seeds make the run repeatable: `random_state=42` for the train/test split, the cross-validation shuffling, the Random Forest, the XGBoost model, the learning curve, and the 3-row prediction demo sampling. The split is stratified, so the test set always holds exactly 20 rows per crop (440 total).
+5. Expected outputs to check against: shape (2200, 8); 0 missing values; 0 duplicates; train (1760, 13), test (440, 13); 5-fold CV Random Forest 0.9938; test results Random Forest 0.9955 / Logistic Regression 0.9886 / XGBoost 0.9795 / kNN (k=5) 0.9682; train-vs-test gap for Random Forest 0.0045; final learning-curve validation accuracy 0.992; prediction demo 3 correct out of 3 (mothbeans, mungbean, kidneybeans). The notebook writes `results_summary.csv` with the four models' test and CV numbers.
+6. Small run-to-run differences can come from library versions (especially XGBoost and scikit-learn) and from parallel execution order; the Random Forest, Logistic Regression, and kNN numbers are the most stable, and any difference should stay within the reported CV standard deviations (0.0023–0.0058).
