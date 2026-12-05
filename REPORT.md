@@ -237,7 +237,7 @@ The cross-validation ranking matches the test ranking exactly (Random Forest > X
 ### 8.2 Train-vs-test gap
 
 | Model | Train accuracy | Test accuracy | Gap (train − test) |
-|---|---|---|
+|---|---|---|---|
 | Random Forest | 1.0000 | 0.9955 | 0.0045 |
 | Logistic Regression | 0.9835 | 0.9886 | −0.0051 |
 | XGBoost | 1.0000 | 0.9795 | 0.0205 |
